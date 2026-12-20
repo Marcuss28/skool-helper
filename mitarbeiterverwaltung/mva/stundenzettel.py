@@ -42,9 +42,9 @@ def blatt(ma, erg, jahr, monat, soll_tag):
     z(0, 0, f"Verpflegung / Überstunden und Reisekostenabrechnung  für Monat / Jahr: {MONATE[monat - 1]} {jahr}", "titel")
     merges.append((0, 0, 0, 11))
     z(1, 1, "Name:", "label"); z(1, 2, nachname)
-    z(1, 7, "Straße:", "label")
+    z(1, 7, "Straße:", "label"); z(1, 8, ma.get("strasse") or "")
     z(2, 1, "Vorname:", "label"); z(2, 2, vorname)
-    z(2, 7, "PLZ / Ort:", "label")
+    z(2, 7, "PLZ / Ort:", "label"); z(2, 8, ma.get("plzort") or "")
     for c, k in enumerate(KOPF):
         z(3, c, k, "kopf")
     hoehen[3] = 62

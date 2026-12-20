@@ -166,13 +166,15 @@ class Zettel(unittest.TestCase):
         e = abrechnung(Rechner(), {"soll_std_tag": 8}, [(date(2026, 1, 1), 12.0)],
                        db.zeiten(date(2026, 3, 1), date(2026, 3, 31)), [], 2026, 3)
         self.assertEqual(e["details"][0]["ort"], "Stade")
-        b = stundenzettel.blatt({"name": "Anna Schmidt"}, e, 2026, 3, 8)
+        b = stundenzettel.blatt({"name": "Anna Schmidt", "strasse": "Hauptstr. 1", "plzort": "21640 Stade"},
+                                e, 2026, 3, 8)
         p = tempfile.mkdtemp()
         for ext in (".xlsx", ".xls"):
             stundenzettel.schreibe(os.path.join(p, "z" + ext), [("Anna Schmidt", b), ("Anna Schmidt", b)])
         from openpyxl import load_workbook
         ws = load_workbook(os.path.join(p, "z.xlsx")).worksheets[1]
         self.assertEqual(ws["C2"].value, "Schmidt")
+        self.assertEqual((ws["I2"].value, ws["I3"].value), ("Hauptstr. 1", "21640 Stade"))
         self.assertEqual(ws["C5"].value, "Stade")
         self.assertEqual(ws["L5"].value, 8.0)
         self.assertEqual(ws["M5"].value, "22:00–06:00")

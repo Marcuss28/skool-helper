@@ -255,6 +255,8 @@ class MitarbeiterTab(Tab):
     FELDER = [dict(key="name", label="Name"),
               dict(key="soll", label="Soll-Stunden pro Tag", typ="zahl", default=8.0),
               dict(key="anspruch", label="Urlaubsanspruch (Tage/Jahr)", typ="zahl", default=30.0),
+              dict(key="strasse", label="Straße, Hausnr.", optional=True),
+              dict(key="plzort", label="PLZ / Ort", optional=True),
               dict(key="aktiv", label="Aktiv", typ="check", default=True),
               dict(key="notiz", label="Notiz", optional=True)]
 
@@ -266,7 +268,7 @@ class MitarbeiterTab(Tab):
         if r:
             try:
                 self.db.add_mitarbeiter(r["name"], r["soll"], r["anspruch"], r["aktiv"], r["notiz"] or "",
-                                        r["lohn"], r["ab"])
+                                        r["lohn"], r["ab"], r["strasse"] or "", r["plzort"] or "")
             except Exception as e:
                 messagebox.showerror("Fehler", f"Speichern nicht möglich (Name schon vorhanden?)\n{e}")
             self.app.refresh_all()
@@ -278,11 +280,12 @@ class MitarbeiterTab(Tab):
         m = next(x for x in self.db.mitarbeiter() if x["id"] == int(s))
         r = FormDialog.frage(self, "Mitarbeiter bearbeiten", self.FELDER,
                              dict(name=m["name"], soll=m["soll_std_tag"], anspruch=m["urlaub_anspruch"],
-                                  aktiv=bool(m["aktiv"]), notiz=m["notiz"] or ""))
+                                  aktiv=bool(m["aktiv"]), notiz=m["notiz"] or "",
+                                  strasse=m.get("strasse") or "", plzort=m.get("plzort") or ""))
         if r:
             try:
                 self.db.update_mitarbeiter(m["id"], r["name"], r["soll"], r["anspruch"], r["aktiv"],
-                                           r["notiz"] or "")
+                                           r["notiz"] or "", r["strasse"] or "", r["plzort"] or "")
             except Exception as e:
                 messagebox.showerror("Fehler", f"Speichern nicht möglich (Name schon vorhanden?)\n{e}")
             self.app.refresh_all()

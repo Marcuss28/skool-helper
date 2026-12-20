@@ -54,6 +54,10 @@ class DB:
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA foreign_keys=ON")
         self.con.executescript(SCHEMA)
+        spalten = [r["name"] for r in self.con.execute("PRAGMA table_info(mitarbeiter)")]
+        for neu in ("strasse", "plzort"):
+            if neu not in spalten:
+                self.con.execute(f"ALTER TABLE mitarbeiter ADD COLUMN {neu} TEXT DEFAULT ''")
         if "einsatzort" not in [r["name"] for r in self.con.execute("PRAGMA table_info(zeiten)")]:
             self.con.execute("ALTER TABLE zeiten ADD COLUMN einsatzort TEXT DEFAULT ''")
         self.con.commit()
@@ -89,15 +93,16 @@ class DB:
     def mitarbeiter_nach_name(self):
         return {m["name"].lower(): m for m in self.mitarbeiter()}
 
-    def add_mitarbeiter(self, name, soll=8.0, anspruch=30.0, aktiv=True, notiz="", lohn=0.0, ab=None):
-        i = self._exec("INSERT INTO mitarbeiter(name,soll_std_tag,urlaub_anspruch,aktiv,notiz) "
-                       "VALUES(?,?,?,?,?)", name, soll, anspruch, int(aktiv), notiz)
+    def add_mitarbeiter(self, name, soll=8.0, anspruch=30.0, aktiv=True, notiz="", lohn=0.0, ab=None,
+                        strasse="", plzort=""):
+        i = self._exec("INSERT INTO mitarbeiter(name,soll_std_tag,urlaub_anspruch,aktiv,notiz,strasse,plzort) "
+                       "VALUES(?,?,?,?,?,?,?)", name, soll, anspruch, int(aktiv), notiz, strasse, plzort)
         self.add_lohn(i, ab or date(date.today().year, 1, 1), lohn)
         return i
 
-    def update_mitarbeiter(self, i, name, soll, anspruch, aktiv, notiz):
-        self._exec("UPDATE mitarbeiter SET name=?,soll_std_tag=?,urlaub_anspruch=?,aktiv=?,notiz=? "
-                   "WHERE id=?", name, soll, anspruch, int(aktiv), notiz, i)
+    def update_mitarbeiter(self, i, name, soll, anspruch, aktiv, notiz, strasse="", plzort=""):
+        self._exec("UPDATE mitarbeiter SET name=?,soll_std_tag=?,urlaub_anspruch=?,aktiv=?,notiz=?,"
+                   "strasse=?,plzort=? WHERE id=?", name, soll, anspruch, int(aktiv), notiz, strasse, plzort, i)
 
     def del_mitarbeiter(self, i):
         self._exec("DELETE FROM mitarbeiter WHERE id=?", i)

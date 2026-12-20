@@ -32,5 +32,5 @@ Tests: `python -m unittest discover -s tests`
 ## Stundenzettel
 Tab *Abrechnung* → **Stundenzettel…** erzeugt das Formular „Verpflegung / Überstunden und Reisekostenabrechnung“
 (`.xlsx` oder `.xls`) für den gewählten Mitarbeiter, ohne Auswahl für alle (ein Blatt je Mitarbeiter): Datum, Einsatzort,
-Dienstbeginn/-ende, Pause, Überstunden, Verpflegung, Nachtzulage (Std.) und Nachtzeit. Fahrzeiten/KM bleiben zum
+Dienstbeginn/-ende, Pause, Überstunden, Verpflegung, Nachtzulage (Std.) und Nachtzeit. Straße und PLZ/Ort kommen aus den Mitarbeiterdaten; Fahrzeiten/KM bleiben zum
 Handausfüllen leer.
