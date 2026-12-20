@@ -7,13 +7,13 @@ Windows-Programm (Python/tkinter) für kleine Betriebe mit Nachtarbeit.
 - **Zeiterfassung** inkl. Schichten über Mitternacht, Pausen, Schichtserien
 - **Urlaub & Krankheit** mit Urlaubskonto (Anspruch, Übertrag, Rest), Überschneidungs- und Kontowarnung
 - **Feiertage** je Bundesland, bewegliche Feiertage aus dem Osterdatum berechnet
-- **Zuschläge** minutengenau: Nacht (20–6 Uhr), Sonntag, Feiertag, 25./26.12./1. Mai, Heiligabend/Silvester ab 14 Uhr,
+- **Zuschläge** minutengenau: Nacht (22–6 Uhr, einstellbar), Sonntag, Feiertag, 25./26.12./1. Mai, Heiligabend/Silvester ab 14 Uhr,
   optional Sonn-/Feiertag bis 4 Uhr des Folgetags; Nacht + Sonn-/Feiertag werden addiert. Alle Sätze einstellbar.
 - **Abrechnung** pro Monat (Grundlohn, Zuschläge, Urlaub/Krank), Detailansicht je Mitarbeiter
 - **Import/Export** von Stundenlisten und Abrechnung als `.xls`, `.xlsx` und `.csv` (Trennzeichen `;`)
 
 ## Stundenliste (Import-Format)
-Spalten: `Mitarbeiter; Datum; Beginn; Ende; Pause (Min); Stunden; Bemerkung`
+Spalten: `Mitarbeiter; Datum; Einsatzort; Dienstbeginn; Dienstende; Pause (Min); Stunden; Nachtzuschlag-Zeit; Nachtstunden; Bemerkung`
 (Pflicht: Datum, Beginn, Ende; „Stunden“ wird ignoriert; Endzeit ≤ Beginn = über Mitternacht;
 Datum = Schichtbeginn). Am einfachsten: einmal exportieren und als Vorlage nutzen.
 Schon vorhandene identische Schichten werden beim Import übersprungen.

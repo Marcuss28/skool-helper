@@ -329,11 +329,12 @@ class ZeitenTab(Tab):
         self.cb.pack(side="left")
         self.cb.bind("<<ComboboxSelected>>", lambda e: self.refresh())
         self.tab = Tabelle(self, [
-            ("datum", "Datum", 90, "w"), ("tag", "Tag", 40, "center"), ("ma", "Mitarbeiter", 150, "w"),
-            ("von", "Beginn", 60, "center"), ("bis", "Ende", 60, "center"), ("pause", "Pause", 55, "e"),
-            ("std", "Std.", 55, "e"), ("nacht", "Nacht-Std.", 85, "e"), ("sofe", "So/Fe-Std.", 80, "e"),
-            ("lohn", "Lohn inkl. Zuschl.", 130, "e"), ("hinweis", "Zuschlag-Hinweis", 220, "w"),
-            ("notiz", "Bemerkung", 150, "w")], 16)
+            ("datum", "Datum", 90, "w"), ("tag", "Tag", 38, "center"), ("ma", "Mitarbeiter", 110, "w"),
+            ("ort", "Einsatzort", 100, "w"), ("von", "Beginn", 55, "center"), ("bis", "Ende", 55, "center"),
+            ("pause", "Pause", 50, "e"), ("std", "Std.", 50, "e"), ("nachtzeit", "Nachtzeit", 100, "center"),
+            ("nacht", "Nacht-Std.", 80, "e"), ("sofe", "So/Fe-Std.", 75, "e"),
+            ("lohn", "Lohn inkl. Zuschl.", 110, "e"), ("hinweis", "Zuschlag-Hinweis", 120, "w"),
+            ("notiz", "Bemerkung", 80, "w")], 16)
         self.tab.pack(fill="both", expand=True, pady=8)
         self.tab.tv.bind("<Double-1>", lambda e: self.bearbeiten())
         self.tab.tv.bind("<Delete>", lambda e: self.loeschen())
@@ -366,7 +367,8 @@ class ZeitenTab(Tab):
             s_nacht += r["nacht_std"]
             s_lohn += lohn
             zeilen.append((e["id"], (fmt_datum(e["datum"]), WOCHENTAGE[e["datum"].weekday()], namen[e["ma_id"]],
-                                     fmt_zeit(e["beginn"]), fmt_zeit(e["ende"]), e["pause"], fmt_zahl(r["std"]),
+                                     e.get("einsatzort") or "", fmt_zeit(e["beginn"]), fmt_zeit(e["ende"]),
+                                     e["pause"], fmt_zahl(r["std"]), r["nacht_zeit"] or "–",
                                      fmt_zahl(r["nacht_std"]), fmt_zahl(r["sonntag_std"] + r["feiertag_std"]),
                                      fmt_eur(lohn), r["hinweis"], e["notiz"] or "")))
         self.tab.fuellen(zeilen)
@@ -381,8 +383,9 @@ class ZeitenTab(Tab):
     def felder(self):
         return [dict(key="ma", label="Mitarbeiter", typ="wahl", optionen=self.ma_wahl()),
                 dict(key="datum", label="Datum (Schichtbeginn)", typ="datum"),
-                dict(key="beginn", label="Beginn (HH:MM)", typ="zeit"),
-                dict(key="ende", label="Ende (HH:MM)", typ="zeit"),
+                dict(key="ort", label="Einsatzort", optional=True),
+                dict(key="beginn", label="Dienstbeginn (HH:MM)", typ="zeit"),
+                dict(key="ende", label="Dienstende (HH:MM)", typ="zeit"),
                 dict(key="pause", label="Pause (Minuten)", typ="zahl"),
                 dict(key="notiz", label="Bemerkung", optional=True)]
 
@@ -408,8 +411,9 @@ class ZeitenTab(Tab):
         r = FormDialog.frage(self, "Arbeitszeit erfassen", self.felder(), self.standard(),
                              hinweis="Endet die Schicht vor/gleich dem Beginn, läuft sie über Mitternacht.")
         if r and self.pruefe(r):
-            self.db.add_zeit(r["ma"], r["datum"], r["beginn"], r["ende"], int(r["pause"]), r["notiz"] or "")
-            self.app.letzte = dict(beginn=fmt_zeit(r["beginn"]), ende=fmt_zeit(r["ende"]),
+            self.db.add_zeit(r["ma"], r["datum"], r["beginn"], r["ende"], int(r["pause"]), r["notiz"] or "",
+                             r["ort"] or "")
+            self.app.letzte = dict(ort=r["ort"] or "", beginn=fmt_zeit(r["beginn"]), ende=fmt_zeit(r["ende"]),
                                    pause=int(r["pause"]), ma=r["ma"], datum=r["datum"] + timedelta(days=1))
             self.app.refresh_all()
 
@@ -438,7 +442,8 @@ class ZeitenTab(Tab):
             ok = (not r["nur_arbeitstage"] or d.weekday() in rechner.arbeitstage) and \
                  (not r["ohne_feiertage"] or not rechner.feiertag_name(d))
             if ok and not self.db.zeit_vorhanden(r["ma"], d, r["beginn"], r["ende"]):
-                self.db.add_zeit(r["ma"], d, r["beginn"], r["ende"], int(r["pause"]), r["notiz"] or "")
+                self.db.add_zeit(r["ma"], d, r["beginn"], r["ende"], int(r["pause"]), r["notiz"] or "",
+                                 r["ort"] or "")
                 n += 1
             d += timedelta(days=1)
         messagebox.showinfo("Serie angelegt", f"{n} Schichten angelegt.")
@@ -451,10 +456,10 @@ class ZeitenTab(Tab):
         e = self.db.zeit(int(s))
         r = FormDialog.frage(self, "Arbeitszeit bearbeiten", self.felder(),
                              dict(ma=e["ma_id"], datum=e["datum"], beginn=e["beginn"], ende=e["ende"],
-                                  pause=e["pause"], notiz=e["notiz"] or ""))
+                                  pause=e["pause"], notiz=e["notiz"] or "", ort=e.get("einsatzort") or ""))
         if r and self.pruefe(r):
             self.db.update_zeit(e["id"], r["ma"], r["datum"], r["beginn"], r["ende"], int(r["pause"]),
-                                r["notiz"] or "")
+                                r["notiz"] or "", r["ort"] or "")
             self.app.refresh_all()
 
     def loeschen(self):
@@ -515,7 +520,7 @@ class ZeitenTab(Tab):
             if self.db.zeit_vorhanden(ma, d["datum"], d["beginn"], d["ende"]):
                 doppelt += 1
                 continue
-            self.db.add_zeit(ma, d["datum"], d["beginn"], d["ende"], d["pause"], d["notiz"])
+            self.db.add_zeit(ma, d["datum"], d["beginn"], d["ende"], d["pause"], d["notiz"], d["ort"])
             neu += 1
         text = f"{neu} Einträge importiert.\n{doppelt} bereits vorhanden (übersprungen)."
         if uebersprungen:
@@ -836,6 +841,11 @@ class EinstellungenTab(Tab):
         self.land = ttk.Combobox(self, state="readonly", width=28, values=[f"{k} – {v}" for k, v in BUNDESLAENDER.items()])
         self.land.grid(row=r, column=1, sticky="w")
         r += 1
+        ttk.Label(self, text="Pause abziehen").grid(row=r, column=0, sticky="w", pady=3)
+        self.pause = ttk.Combobox(self, state="readonly", width=40, values=[
+            "zuerst aus Zeit ohne Zuschlag (wie Stundenzettel)", "anteilig über die ganze Schicht"])
+        self.pause.grid(row=r, column=1, sticky="w")
+        r += 1
         for key, label in (("nacht_von", "Nachtzeit von (HH:MM)"), ("nacht_bis", "Nachtzeit bis (HH:MM)")):
             ttk.Label(self, text=label).grid(row=r, column=0, sticky="w", pady=3)
             self.var[key] = tk.StringVar()
@@ -864,8 +874,8 @@ class EinstellungenTab(Tab):
         r += 1
         ttk.Button(self, text="Speichern", command=self.speichern).grid(row=r, column=0, sticky="w", pady=16)
         ttk.Label(self, foreground="#555", wraplength=620, justify="left",
-                  text="Standardwerte entsprechen den steuerfreien Höchstsätzen nach § 3b EStG (Nacht 25 %, Sonntag 50 %, "
-                       "Feiertag 125 %, 150 % an Weihnachten/1. Mai). Ob und in welcher Höhe Zuschläge tatsächlich "
+                  text="Nachtzeit voreingestellt auf 22–6 Uhr (wie im Stundenzettel; § 3b EStG: 20–6 Uhr). Sätze entsprechen den "
+                       "steuerfreien Höchstsätzen (Nacht 25 %, Sonntag 50 %, Feiertag 125 %, 150 % an Weihnachten/1. Mai). Ob und in welcher Höhe Zuschläge tatsächlich "
                        "zu zahlen sind, richtet sich nach Arbeits- bzw. Tarifvertrag – hier frei einstellbar. "
                        "Nacht- und Tageszuschlag werden addiert."
                   ).grid(row=r + 1, column=0, columnspan=3, sticky="w")
@@ -873,6 +883,7 @@ class EinstellungenTab(Tab):
     def refresh(self):
         s = self.db.einstellungen()
         self.land.set(f"{s['bundesland']} – {BUNDESLAENDER[s['bundesland']]}")
+        self.pause.current(1 if s["pause_modus"] == "anteilig" else 0)
         for k, v in self.var.items():
             if isinstance(v, tk.BooleanVar):
                 v.set(bool(s[k]))
@@ -884,7 +895,8 @@ class EinstellungenTab(Tab):
 
     def speichern(self):
         try:
-            neu = {"bundesland": self.land.get().split(" – ")[0]}
+            neu = {"bundesland": self.land.get().split(" – ")[0],
+                   "pause_modus": "anteilig" if self.pause.current() == 1 else "normal"}
             for key in ("nacht_von", "nacht_bis"):
                 t = parse_zeit(self.var[key].get())
                 neu[key] = fmt_zeit(t)

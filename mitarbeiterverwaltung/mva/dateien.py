@@ -1,17 +1,20 @@
 """Import/Export von Tabellen als CSV (;), XLS und XLSX."""
 import csv
 import os
+from datetime import datetime, time
 
 from .util import parse_datum, parse_zeit, parse_zahl, fmt_datum, fmt_zeit
 
-KOPF_ZEITEN = ["Mitarbeiter", "Datum", "Beginn", "Ende", "Pause (Min)", "Stunden", "Bemerkung"]
+KOPF_ZEITEN = ["Mitarbeiter", "Datum", "Einsatzort", "Dienstbeginn", "Dienstende", "Pause (Min)",
+               "Stunden", "Nachtzuschlag-Zeit", "Nachtstunden", "Bemerkung"]
 ENDUNGEN = (".xls", ".xlsx", ".csv")
 
 ALIASE = {
     "name": ("mitarbeiter", "name", "mitarbeitername", "person"),
     "datum": ("datum", "tag", "date"),
-    "beginn": ("beginn", "start", "von", "anfang", "arbeitsbeginn"),
-    "ende": ("ende", "bis", "end", "arbeitsende"),
+    "ort": ("einsatzort", "ort"),
+    "beginn": ("dienstbeginn", "beginn", "start", "von", "anfang", "arbeitsbeginn"),
+    "ende": ("dienstende", "ende", "bis", "end", "arbeitsende"),
     "pause": ("pause (min)", "pause", "pausen", "pause min", "pause in min"),
     "notiz": ("bemerkung", "notiz", "kommentar", "bemerkungen"),
 }
@@ -105,6 +108,34 @@ def _leer(v):
     return v is None or str(v).strip() == ""
 
 
+def _pause_min(v):
+    """Pause als Minutenzahl; auch Uhrzeit-Format (01:00 = 60 Min) wie im Stundenzettel."""
+    if _leer(v):
+        return 0
+    if isinstance(v, (datetime, time)):
+        t = v.time() if isinstance(v, datetime) else v
+        return t.hour * 60 + t.minute
+    if isinstance(v, str) and ":" in v:
+        t = parse_zeit(v)
+        return t.hour * 60 + t.minute
+    return int(round(parse_zahl(v)))
+
+
+def _spalten(zeile):
+    kopf = [" ".join(str(c).lower().split()) for c in zeile]
+    spalte = {}
+    for feld, namen in ALIASE.items():
+        for n in namen:  # exakter Treffer, sonst Kopf beginnt mit Alias („Dienstbeginn (Uhrzeit)“)
+            i = next((i for i, k in enumerate(kopf) if k == n and i not in spalte.values()), None)
+            if i is None:
+                i = next((i for i, k in enumerate(kopf) if k.startswith(n + " ")
+                          and i not in spalte.values()), None)
+            if i is not None:
+                spalte[feld] = i
+                break
+    return spalte
+
+
 def lese_stundenliste(pfad):
     """Liest eine Stundenliste.
 
@@ -114,27 +145,29 @@ def lese_stundenliste(pfad):
     zeilen = lese_tabelle(pfad)
     if not zeilen:
         raise ValueError("Die Datei ist leer.")
-    kopf = [str(c).strip().lower() for c in zeilen[0]]
-    spalte = {}
-    for feld, namen in ALIASE.items():
-        for n in namen:
-            if n in kopf:
-                spalte[feld] = kopf.index(n)
-                break
+    # Kopfzeile suchen (Stundenzettel haben Titelzeilen darüber)
+    kopfnr, spalte = 0, _spalten(zeilen[0])
+    for nr, z in enumerate(zeilen[:25]):
+        sp = _spalten(z)
+        if all(f in sp for f in ("datum", "beginn", "ende")):
+            kopfnr, spalte = nr, sp
+            break
     fehlt = [f for f in ("datum", "beginn", "ende") if f not in spalte]
     if fehlt:
         raise ValueError("Pflichtspalten fehlen: " + ", ".join(fehlt) +
                          ".\nErwartet: " + "; ".join(KOPF_ZEITEN))
     daten, fehler = [], []
-    for nr, z in enumerate(zeilen[1:], start=2):
+    for nr, z in enumerate(zeilen[kopfnr + 1:], start=kopfnr + 2):
         if all(_leer(c) for c in z):
             continue
+        if all(_leer(z[spalte[f]] if spalte[f] < len(z) else "") for f in ("datum", "beginn", "ende")):
+            continue  # z. B. Summen-/Unterschriftszeilen
 
         def zelle(feld, z=z):
             i = spalte.get(feld)
             return z[i] if i is not None and i < len(z) else ""
         try:
-            pause = 0 if _leer(zelle("pause")) else int(round(parse_zahl(zelle("pause"))))
+            pause = _pause_min(zelle("pause"))
             daten.append({
                 "name": None if _leer(zelle("name")) else str(zelle("name")).strip(),
                 "datum": parse_datum(zelle("datum")),
@@ -142,6 +175,7 @@ def lese_stundenliste(pfad):
                 "ende": parse_zeit(zelle("ende")),
                 "pause": pause,
                 "notiz": "" if _leer(zelle("notiz")) else str(zelle("notiz")).strip(),
+                "ort": "" if _leer(zelle("ort")) else str(zelle("ort")).strip(),
                 "zeile": nr,
             })
         except ValueError as e:
@@ -156,6 +190,7 @@ def zeilen_stundenliste(eintraege, namen, rechner, historien):
     for e in eintraege:
         r = rechner.schicht(e["datum"], e["beginn"], e["ende"], e["pause"],
                             lohn_am(historien.get(e["ma_id"], []), e["datum"]))
-        out.append([namen[e["ma_id"]], fmt_datum(e["datum"]), fmt_zeit(e["beginn"]),
-                    fmt_zeit(e["ende"]), e["pause"], round(r["std"], 2), e["notiz"] or ""])
+        out.append([namen[e["ma_id"]], fmt_datum(e["datum"]), e.get("einsatzort") or "",
+                    fmt_zeit(e["beginn"]), fmt_zeit(e["ende"]), e["pause"], round(r["std"], 2),
+                    r["nacht_zeit"], round(r["nacht_std"], 2), e["notiz"] or ""])
     return out

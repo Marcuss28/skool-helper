@@ -54,6 +54,8 @@ class DB:
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA foreign_keys=ON")
         self.con.executescript(SCHEMA)
+        if "einsatzort" not in [r["name"] for r in self.con.execute("PRAGMA table_info(zeiten)")]:
+            self.con.execute("ALTER TABLE zeiten ADD COLUMN einsatzort TEXT DEFAULT ''")
         self.con.commit()
 
     def close(self):
@@ -136,13 +138,15 @@ class DB:
             "SELECT 1 FROM zeiten WHERE ma_id=? AND datum=? AND beginn=? AND ende=?",
             (ma_id, datum.isoformat(), fmt_zeit(beginn), fmt_zeit(ende))).fetchone() is not None
 
-    def add_zeit(self, ma_id, datum, beginn, ende, pause=0, notiz=""):
-        return self._exec("INSERT INTO zeiten(ma_id,datum,beginn,ende,pause,notiz) VALUES(?,?,?,?,?,?)",
-                          ma_id, datum.isoformat(), fmt_zeit(beginn), fmt_zeit(ende), int(pause), notiz)
+    def add_zeit(self, ma_id, datum, beginn, ende, pause=0, notiz="", einsatzort=""):
+        return self._exec("INSERT INTO zeiten(ma_id,datum,beginn,ende,pause,notiz,einsatzort) "
+                          "VALUES(?,?,?,?,?,?,?)", ma_id, datum.isoformat(), fmt_zeit(beginn),
+                          fmt_zeit(ende), int(pause), notiz, einsatzort)
 
-    def update_zeit(self, i, ma_id, datum, beginn, ende, pause, notiz):
-        self._exec("UPDATE zeiten SET ma_id=?,datum=?,beginn=?,ende=?,pause=?,notiz=? WHERE id=?",
-                   ma_id, datum.isoformat(), fmt_zeit(beginn), fmt_zeit(ende), int(pause), notiz, i)
+    def update_zeit(self, i, ma_id, datum, beginn, ende, pause, notiz, einsatzort=""):
+        self._exec("UPDATE zeiten SET ma_id=?,datum=?,beginn=?,ende=?,pause=?,notiz=?,einsatzort=? "
+                   "WHERE id=?", ma_id, datum.isoformat(), fmt_zeit(beginn), fmt_zeit(ende), int(pause),
+                   notiz, einsatzort, i)
 
     def del_zeit(self, i):
         self._exec("DELETE FROM zeiten WHERE id=?", i)

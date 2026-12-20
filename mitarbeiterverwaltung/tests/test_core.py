@@ -71,10 +71,21 @@ class Berechnung(unittest.TestCase):
         self.assertAlmostEqual(s["z_tag"], 6 * 10 * 1.25)
 
     def test_pause_anteilig(self):
-        s = self.r.schicht(date(2025, 3, 3), time(22), time(6), 60, 10.0)
+        s = Rechner({"pause_modus": "anteilig"}).schicht(date(2025, 3, 3), time(22), time(6), 60, 10.0)
         self.assertAlmostEqual(s["std"], 7)
         self.assertAlmostEqual(s["grund"], 70)
         self.assertAlmostEqual(s["nacht_std"], 7)
+
+    def test_stundenzettel_21_bis_6(self):
+        # Vorlage: 21-6 Uhr, 1 h Pause -> 8 Std., Nachtzuschlag 22-6 = 8 Std.
+        s = self.r.schicht(date(2025, 3, 3), time(21), time(6), 60, 10.0)
+        self.assertAlmostEqual(s["std"], 8)
+        self.assertAlmostEqual(s["nacht_std"], 8)
+        self.assertEqual(s["nacht_zeit"], "22:00–06:00")
+
+    def test_nachtzeit_mehrere_abschnitte(self):
+        s = self.r.schicht(date(2025, 3, 3), time(4), time(23), 0, 10.0)
+        self.assertEqual(s["nacht_zeit"], "04:00–06:00; 22:00–23:00")
 
     def test_abwesenheit_ohne_feiertage(self):
         tage = self.r.abwesenheitstage(date(2025, 4, 14), date(2025, 4, 22))  # Karfreitag+Ostermo
@@ -106,6 +117,8 @@ class Persistenz(unittest.TestCase):
     def test_roundtrip_formate(self):
         self.db.add_zeit(self.a, date(2025, 5, 5), time(22), time(6), 30, "Test; mit Semikolon")
         e = self.db.zeiten(date(2025, 5, 1), date(2025, 5, 31))
+        self.assertEqual(len(dateien.KOPF_ZEITEN), len(dateien.zeilen_stundenliste(
+            e, {self.a: "Anna"}, Rechner(), {self.a: []})[0]))
         zeilen = dateien.zeilen_stundenliste(e, {self.a: "Anna"}, Rechner(), {self.a: []})
         for ext in (".csv", ".xls", ".xlsx"):
             p = os.path.join(self.tmp, "liste" + ext)
