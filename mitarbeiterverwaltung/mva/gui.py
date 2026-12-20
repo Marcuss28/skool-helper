@@ -722,11 +722,12 @@ class FeiertageTab(Tab):
 
 
 class AbrechnungTab(Tab):
-    SPALTEN = [("ma", "Mitarbeiter", 150, "w"), ("std", "Std. gesamt", 90, "e"), ("nacht", "Nacht-Std.", 85, "e"),
-               ("so", "Sonntags-Std.", 100, "e"), ("fe", "Feiertags-Std.", 105, "e"),
-               ("grund", "Grundlohn", 95, "e"), ("znacht", "Nachtzuschlag", 110, "e"),
-               ("ztag", "So-/Feiertagszuschl.", 135, "e"), ("urlaub", "Urlaub", 140, "e"),
-               ("krank", "Krank", 140, "e"), ("brutto", "Brutto gesamt", 110, "e")]
+    SPALTEN = [("ma", "Mitarbeiter", 110, "w"), ("std", "Std.", 60, "e"), ("nacht", "Nacht-Std.", 75, "e"),
+               ("so", "So-Std.", 65, "e"), ("fe", "Fe-Std.", 65, "e"),
+               ("grund", "Grundlohn", 85, "e"), ("znacht", "Nachtzuschl.", 85, "e"),
+               ("ztag", "So-/Fe-Zuschl.", 95, "e"), ("urlaub", "Urlaub", 110, "e"),
+               ("krank", "Krank", 110, "e"), ("brutto", "Brutto", 85, "e"),
+               ("verpf", "Verpflegung", 85, "e"), ("gesamt", "Gesamt", 90, "e")]
 
     def aufbauen(self):
         kopf = ttk.Frame(self)
@@ -741,7 +742,7 @@ class AbrechnungTab(Tab):
         ttk.Label(self, foreground="#555", wraplength=950, justify="left",
                   text="Urlaub/Krank werden mit Soll-Std./Tag × Stundenlohn vergütet (abschaltbar in den "
                        "Einstellungen). Zuschläge: Nacht + höchster Sonn-/Feiertagssatz je Minute. "
-                       "Alle Beträge brutto, ohne Steuer/Sozialabgaben – Orientierungswerte, keine Lohnabrechnung "
+                       "Verpflegung = Pauschale je Schicht (Einstellungen), separat ausgewiesen. Beträge ohne Steuer/Sozialabgaben – Orientierungswerte, keine Lohnabrechnung "
                        "im rechtlichen Sinn.").pack(anchor="w", pady=(8, 0))
         self.erg = {}
 
@@ -772,7 +773,7 @@ class AbrechnungTab(Tab):
                 fmt_zahl(e["feiertag_std"]), fmt_eur(e["grund"]), fmt_eur(e["z_nacht"]), fmt_eur(e["z_tag"]),
                 f"{e['urlaub_tage']} T. / {fmt_eur(e['urlaub_eur'])}" if e["urlaub_tage"] else "–",
                 f"{e['krank_tage']} T. / {fmt_eur(e['krank_eur'])}" if e["krank_tage"] else "–",
-                fmt_eur(e["brutto"]))
+                fmt_eur(e["brutto"]), fmt_eur(e["verpflegung"]), fmt_eur(e["gesamt"]))
 
     def refresh(self):
         self.berechne()
@@ -793,12 +794,13 @@ class AbrechnungTab(Tab):
         t = Tabelle(w, [("datum", "Datum", 100, "w"), ("zeit", "Zeit", 110, "center"), ("std", "Std.", 60, "e"),
                         ("nacht", "Nacht", 60, "e"), ("sofe", "So/Fe", 60, "e"), ("grund", "Grundlohn", 90, "e"),
                         ("zn", "Nachtzuschl.", 95, "e"), ("zt", "So/Fe-Zuschl.", 100, "e"),
-                        ("h", "Hinweis", 220, "w")], 14)
+                        ("v", "Verpfl.", 70, "e"), ("h", "Hinweis", 200, "w")], 14)
         t.pack(fill="both", expand=True, padx=10, pady=10)
         t.fuellen([(i, (f"{WOCHENTAGE[d['datum'].weekday()]} {fmt_datum(d['datum'])}",
                         f"{fmt_zeit(d['beginn'])}–{fmt_zeit(d['ende_zeit'])}", fmt_zahl(d["std"]),
                         fmt_zahl(d["nacht_std"]), fmt_zahl(d["sonntag_std"] + d["feiertag_std"]),
-                        fmt_eur(d["grund"]), fmt_eur(d["z_nacht"]), fmt_eur(d["z_tag"]), d["hinweis"]))
+                        fmt_eur(d["grund"]), fmt_eur(d["z_nacht"]), fmt_eur(d["z_tag"]),
+                        fmt_eur(d["verpflegung"]) if d["verpflegung"] else "–", d["hinweis"]))
                    for i, d in enumerate(e["details"])])
 
     def exportieren(self):
@@ -812,13 +814,13 @@ class AbrechnungTab(Tab):
             return
         kopf = ["Mitarbeiter", "Std. gesamt", "Nacht-Std.", "Sonntags-Std.", "Feiertags-Std.", "Grundlohn (€)",
                 "Nachtzuschlag (€)", "Sonn-/Feiertagszuschlag (€)", "Urlaubstage", "Urlaub (€)",
-                "Krankheitstage", "Krank (€)", "Brutto gesamt (€)"]
+                "Krankheitstage", "Krank (€)", "Brutto (€)", "Verpflegung (€)", "Gesamt (€)"]
 
         def zeile(n, e):
             return [n, *(round(e[k], 2) for k in ("std", "nacht_std", "sonntag_std", "feiertag_std", "grund",
                                                   "z_nacht", "z_tag")),
                     e["urlaub_tage"], round(e["urlaub_eur"], 2), e["krank_tage"], round(e["krank_eur"], 2),
-                    round(e["brutto"], 2)]
+                    round(e["brutto"], 2), round(e["verpflegung"], 2), round(e["gesamt"], 2)]
         rows = [zeile(n, e) for _, n, e in z] + [zeile("Summe", summe)]
         try:
             dateien.schreibe_tabelle(pfad, kopf, rows, f"{self.monat.monat:02d}-{self.monat.jahr}")
@@ -830,7 +832,9 @@ class AbrechnungTab(Tab):
 class EinstellungenTab(Tab):
     ZAHLEN = [("z_nacht", "Nachtzuschlag (%)"), ("z_sonntag", "Sonntagszuschlag (%)"),
               ("z_feiertag", "Feiertagszuschlag (%)"), ("z_feiertag_hoch", "Feiertag 25./26.12., 1. Mai (%)"),
-              ("z_heiligabend", "Heiligabend ab 14 Uhr (%)"), ("z_silvester", "Silvester ab 14 Uhr (%)")]
+              ("z_heiligabend", "Heiligabend ab 14 Uhr (%)"), ("z_silvester", "Silvester ab 14 Uhr (%)"),
+              ("verpflegung_betrag", "Verpflegungspauschale je Schicht (€, 0 = aus)"),
+              ("verpflegung_ab", "… bei Dienstdauer über (Std., Beginn bis Ende)")]
 
     def aufbauen(self):
         ttk.Label(self, text="Einstellungen", font=("TkDefaultFont", 12, "bold")).grid(

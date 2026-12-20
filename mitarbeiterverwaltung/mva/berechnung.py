@@ -14,6 +14,8 @@ DEFAULTS = {
     "z_heiligabend": 150.0,   # % 24.12. ab 14 Uhr
     "z_silvester": 125.0,     # % 31.12. ab 14 Uhr
     "pause_modus": "normal",  # normal = Pause zuerst aus Zeit ohne Zuschlag, anteilig = gleichmäßig
+    "verpflegung_betrag": 14.0,  # € je Schicht, 0 = aus
+    "verpflegung_ab": 8.0,       # bei Dienstdauer (Beginn bis Ende) von mehr als x Std.
     "folgetag_bis_4": True,   # Sonn-/Feiertag gilt auch 0-4 Uhr des Folgetags
     "arbeitstage": "0,1,2,3,4",
     "urlaub_bezahlt": True,
@@ -156,7 +158,7 @@ class Rechner:
             "std": std, "nacht_std": nacht_min / 60.0,
             "sonntag_std": so_min / 60.0, "feiertag_std": ft_min / 60.0,
             "grund": std * stundenlohn, "z_nacht": z_nacht, "z_tag": z_tag,
-            "ende": stop, "hinweis": ", ".join(hinweise), "nacht_zeit": nacht_zeit,
+            "dauer_std": gesamt / 60.0, "ende": stop, "hinweis": ", ".join(hinweise), "nacht_zeit": nacht_zeit,
         }
 
     # -- Abwesenheiten ----------------------------------------------------
@@ -189,7 +191,7 @@ def abrechnung(rechner, ma, historie, zeiten, abwesenheiten, jahr, monat):
     zeiten: [{datum, beginn, ende, pause}], abwesenheiten: [{typ, von, bis}]
     """
     erg = dict(std=0.0, nacht_std=0.0, sonntag_std=0.0, feiertag_std=0.0,
-               grund=0.0, z_nacht=0.0, z_tag=0.0,
+               grund=0.0, z_nacht=0.0, z_tag=0.0, verpflegung=0.0, verpflegung_tage=0,
                urlaub_tage=0, urlaub_eur=0.0, krank_tage=0, krank_eur=0.0,
                unbezahlt_tage=0, details=[])
     for z in sorted(zeiten, key=lambda z: (z["datum"], z["beginn"])):
@@ -198,6 +200,10 @@ def abrechnung(rechner, ma, historie, zeiten, abwesenheiten, jahr, monat):
         r = rechner.schicht(z["datum"], z["beginn"], z["ende"], z["pause"],
                             lohn_am(historie, z["datum"]))
         r["datum"], r["beginn"], r["ende_zeit"] = z["datum"], z["beginn"], z["ende"]
+        r["verpflegung"] = (rechner.s["verpflegung_betrag"]
+                            if r["dauer_std"] > rechner.s["verpflegung_ab"] else 0.0)
+        erg["verpflegung"] += r["verpflegung"]
+        erg["verpflegung_tage"] += r["verpflegung"] > 0
         erg["details"].append(r)
         for k in ("std", "nacht_std", "sonntag_std", "feiertag_std", "grund", "z_nacht", "z_tag"):
             erg[k] += r[k]
@@ -215,4 +221,5 @@ def abrechnung(rechner, ma, historie, zeiten, abwesenheiten, jahr, monat):
     erg["unbezahlt_tage"] = len(gezaehlt["Unbezahlt"])
     erg["brutto"] = (erg["grund"] + erg["z_nacht"] + erg["z_tag"]
                      + erg["urlaub_eur"] + erg["krank_eur"])
+    erg["gesamt"] = erg["brutto"] + erg["verpflegung"]  # Verpflegung: steuerfreie Pauschale
     return erg

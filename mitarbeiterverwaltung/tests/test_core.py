@@ -113,6 +113,11 @@ class Persistenz(unittest.TestCase):
         self.assertAlmostEqual(jun["grund"], 8 * 14)
         self.assertEqual(jun["urlaub_tage"], 4)  # 9.6. Pfingstmontag frei
         self.assertAlmostEqual(jun["urlaub_eur"], 4 * 8 * 14)
+        self.assertAlmostEqual(mai["verpflegung"], 0)  # 8 h Dienst, nicht mehr als 8
+        self.db.add_zeit(self.a, date(2025, 5, 6), time(21), time(6), 60)
+        mai = abrechnung(r, ma, hist, self.db.zeiten(date(2025, 5, 1), date(2025, 5, 31)), [], 2025, 5)
+        self.assertAlmostEqual(mai["verpflegung"], 14)
+        self.assertAlmostEqual(mai["gesamt"], mai["brutto"] + 14)
 
     def test_roundtrip_formate(self):
         self.db.add_zeit(self.a, date(2025, 5, 5), time(22), time(6), 30, "Test; mit Semikolon")
