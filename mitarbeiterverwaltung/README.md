@@ -19,7 +19,7 @@ Datum = Schichtbeginn). Am einfachsten: einmal exportieren und als Vorlage nutze
 Schon vorhandene identische Schichten werden beim Import übersprungen.
 
 ## EXE erhalten
-- **Lokal unter Windows:** `build.bat` doppelklicken → `dist\Mitarbeiterverwaltung.exe`
+- **Lokal unter Windows:** `build.bat` doppelklicken → Ordner `dist\Mitarbeiterverwaltung\` (darin `Mitarbeiterverwaltung.exe`, den ganzen Ordner behalten)
   (Python 3.10+ nötig). Ohne EXE: `starten.bat`.
 - **Über GitHub:** Workflow „Mitarbeiterverwaltung (Windows-EXE)“ unter *Actions* starten und das Artifact laden.
 
@@ -34,3 +34,8 @@ Tab *Abrechnung* → **Stundenzettel…** erzeugt das Formular „Verpflegung / 
 (`.xlsx` oder `.xls`) für den gewählten Mitarbeiter, ohne Auswahl für alle (ein Blatt je Mitarbeiter): Datum, Einsatzort,
 Dienstbeginn/-ende, Pause, Überstunden, Verpflegung, Nachtzulage (Std.) und Nachtzeit. Straße und PLZ/Ort kommen aus den Mitarbeiterdaten; Fahrzeiten/KM bleiben zum
 Handausfüllen leer.
+
+## Virenscanner (z. B. Bitdefender)
+Die EXE ist als Ordner (`--onedir`) gebaut, nicht als selbstentpackende Einzeldatei – das löst weit weniger
+Fehlalarme aus. Hilft das nicht: Ordner in den Bitdefender-Ausnahmen eintragen (Schutz → Antivirus →
+Einstellungen → Ausnahmen verwalten) oder ohne EXE per `starten.bat` (Python) starten.
