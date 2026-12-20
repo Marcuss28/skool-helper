@@ -37,8 +37,8 @@ class Rechner:
         Feiertag, 24.12./31.12. ab 14 Uhr (keine Addition untereinander).
       * Nacht- und Tageszuschlag werden addiert (z. B. Sonntagnacht 25+50 %).
       * Optional gelten Sonn-/Feiertage bis 4 Uhr des Folgetags (§ 3b EStG).
-      * Pause (Einstellung): „normal“ = zuerst aus der Zeit mit den niedrigsten
-        Zuschlägen abgezogen (wie im Stundenzettel), „anteilig“ = gleichmäßig verteilt.
+      * Pause (Einstellung): „normal“ = zuerst aus der Zeit ohne Nachtzuschlag
+        abgezogen (wie im Stundenzettel), „anteilig“ = gleichmäßig verteilt.
     """
 
     def __init__(self, einstellungen=None):
@@ -119,9 +119,9 @@ class Rechner:
         minuten = [self._minute(start + timedelta(minutes=i)) for i in range(gesamt)]
         if self.s["pause_modus"] == "anteilig":
             gewicht = [(gesamt - pause_min) / gesamt if gesamt else 0.0] * gesamt
-        else:  # Pause aus den Minuten mit dem geringsten Zuschlag
+        else:  # Pause zuerst aus Minuten ohne Nachtzuschlag
             gewicht = [1.0] * gesamt
-            wert = lambda i: (self.s["z_nacht"] if minuten[i][0] else 0.0) + minuten[i][1]
+            wert = lambda i: (minuten[i][0], minuten[i][1])  # erst ohne Nacht, dann geringster Tageszuschlag
             for i in sorted(range(gesamt), key=wert)[:pause_min]:
                 gewicht[i] = 0.0
         nacht_min = so_min = ft_min = 0.0
@@ -200,6 +200,7 @@ def abrechnung(rechner, ma, historie, zeiten, abwesenheiten, jahr, monat):
         r = rechner.schicht(z["datum"], z["beginn"], z["ende"], z["pause"],
                             lohn_am(historie, z["datum"]))
         r["datum"], r["beginn"], r["ende_zeit"] = z["datum"], z["beginn"], z["ende"]
+        r["pause"], r["ort"] = z["pause"], z.get("einsatzort") or ""
         r["verpflegung"] = (rechner.s["verpflegung_betrag"]
                             if r["dauer_std"] > rechner.s["verpflegung_ab"] else 0.0)
         erg["verpflegung"] += r["verpflegung"]

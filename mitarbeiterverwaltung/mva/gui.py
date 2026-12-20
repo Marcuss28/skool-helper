@@ -6,7 +6,7 @@ import tkinter as tk
 from datetime import date, time, timedelta
 from tkinter import filedialog, messagebox, ttk
 
-from . import __version__, dateien
+from . import __version__, dateien, stundenzettel
 from .berechnung import Rechner, abrechnung, lohn_am
 from .db import DB, TYPEN
 from .feiertage import BUNDESLAENDER, feiertage, ist_hoher_feiertag
@@ -184,11 +184,11 @@ class MonatsLeiste(ttk.Frame):
         self.cb()
 
 
-def frage_speichern(parent, titel):
-    pfad = filedialog.asksaveasfilename(parent=parent, title=titel, filetypes=DATEITYPEN,
-                                        defaultextension=".xls")
+def frage_speichern(parent, titel, typen=DATEITYPEN, standard=".xls"):
+    pfad = filedialog.asksaveasfilename(parent=parent, title=titel, filetypes=typen,
+                                        defaultextension=standard)
     if pfad and os.path.splitext(pfad)[1].lower() not in dateien.ENDUNGEN:
-        pfad += ".xls"
+        pfad += standard
     return pfad
 
 
@@ -738,7 +738,8 @@ class AbrechnungTab(Tab):
         self.tab = Tabelle(self, self.SPALTEN, 10)
         self.tab.pack(fill="both", expand=True, pady=8)
         self.tab.tv.bind("<Double-1>", lambda e: self.detail())
-        knopfleiste(self, [("Details zur Auswahl…", self.detail), ("Export…", self.exportieren)]).pack(anchor="w")
+        knopfleiste(self, [("Details zur Auswahl…", self.detail), ("Export…", self.exportieren),
+                           ("Stundenzettel…", self.zettel)]).pack(anchor="w")
         ttk.Label(self, foreground="#555", wraplength=950, justify="left",
                   text="Urlaub/Krank werden mit Soll-Std./Tag × Stundenlohn vergütet (abschaltbar in den "
                        "Einstellungen). Zuschläge: Nacht + höchster Sonn-/Feiertagssatz je Minute. "
@@ -804,6 +805,30 @@ class AbrechnungTab(Tab):
                         fmt_eur(d["verpflegung"]) if d["verpflegung"] else "–", d["hinweis"]))
                    for i, d in enumerate(e["details"])])
 
+    def zettel(self):
+        """Stundenzettel (Layout der Vorlage) für den gewählten oder alle Mitarbeiter."""
+        self.berechne()
+        s = self.tab.auswahl()
+        if s and s != "summe" and int(s) in self.erg:
+            ids = [int(s)]
+        else:
+            ids = [i for i, (m, e) in self.erg.items() if e["details"]]
+        if not ids:
+            messagebox.showinfo("Stundenzettel", "Keine Schichten im gewählten Monat.")
+            return
+        pfad = frage_speichern(self, "Stundenzettel speichern", [("Excel (*.xlsx)", "*.xlsx"),
+                               ("Excel 97-2003 (*.xls)", "*.xls")], ".xlsx")
+        if not pfad:
+            return
+        try:
+            blaetter = [(self.erg[i][0]["name"], stundenzettel.blatt(
+                self.erg[i][0], self.erg[i][1], self.monat.jahr, self.monat.monat,
+                self.erg[i][0]["soll_std_tag"])) for i in ids]
+            stundenzettel.schreibe(pfad, blaetter)
+            messagebox.showinfo("Stundenzettel", f"{len(ids)} Stundenzettel gespeichert:\n{pfad}")
+        except Exception as e:
+            messagebox.showerror("Export fehlgeschlagen", str(e))
+
     def exportieren(self):
         self.berechne()
         z, summe = self.zeilen()
@@ -848,7 +873,7 @@ class EinstellungenTab(Tab):
         r += 1
         ttk.Label(self, text="Pause abziehen").grid(row=r, column=0, sticky="w", pady=3)
         self.pause = ttk.Combobox(self, state="readonly", width=40, values=[
-            "zuerst aus Zeit ohne Zuschlag (wie Stundenzettel)", "anteilig über die ganze Schicht"])
+            "zuerst aus Zeit ohne Nachtzuschlag (wie Stundenzettel)", "anteilig über die ganze Schicht"])
         self.pause.grid(row=r, column=1, sticky="w")
         r += 1
         for key, label in (("nacht_von", "Nachtzeit von (HH:MM)"), ("nacht_bis", "Nachtzeit bis (HH:MM)")):

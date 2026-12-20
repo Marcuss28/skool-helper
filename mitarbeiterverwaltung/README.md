@@ -28,3 +28,9 @@ Daten liegen in `%APPDATA%\Mitarbeiterverwaltung\daten.db` (Sicherung über Men�
 ## Hinweis
 Alle Beträge sind Brutto-Orientierungswerte ohne Steuer/Sozialabgaben. Pausen werden anteilig über die Schicht verteilt.
 Tests: `python -m unittest discover -s tests`
+
+## Stundenzettel
+Tab *Abrechnung* → **Stundenzettel…** erzeugt das Formular „Verpflegung / Überstunden und Reisekostenabrechnung“
+(`.xlsx` oder `.xls`) für den gewählten Mitarbeiter, ohne Auswahl für alle (ein Blatt je Mitarbeiter): Datum, Einsatzort,
+Dienstbeginn/-ende, Pause, Überstunden, Verpflegung, Nachtzulage (Std.) und Nachtzeit. Fahrzeiten/KM bleiben zum
+Handausfüllen leer.

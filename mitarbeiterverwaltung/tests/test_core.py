@@ -83,6 +83,11 @@ class Berechnung(unittest.TestCase):
         self.assertAlmostEqual(s["nacht_std"], 8)
         self.assertEqual(s["nacht_zeit"], "22:00–06:00")
 
+    def test_pause_sonntag_zuerst_ohne_nacht(self):
+        # So 21-06 mit 1 h Pause: Pause aus 21-22 (kein Nachtzuschlag) -> 8 Nacht-Std.
+        s = self.r.schicht(date(2025, 3, 2), time(21), time(6), 60, 10.0)
+        self.assertAlmostEqual(s["nacht_std"], 8)
+
     def test_nachtzeit_mehrere_abschnitte(self):
         s = self.r.schicht(date(2025, 3, 3), time(4), time(23), 0, 10.0)
         self.assertEqual(s["nacht_zeit"], "04:00–06:00; 22:00–23:00")
@@ -149,3 +154,29 @@ class Persistenz(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Zettel(unittest.TestCase):
+    def test_stundenzettel(self):
+        from mva import stundenzettel
+        db = DB(os.path.join(tempfile.mkdtemp(), "z.db"))
+        a = db.add_mitarbeiter("Anna Schmidt", lohn=12.0, ab=date(2026, 1, 1))
+        for d in (2, 3, 4):
+            db.add_zeit(a, date(2026, 3, d), time(21), time(6), 60, "", "Stade")
+        e = abrechnung(Rechner(), {"soll_std_tag": 8}, [(date(2026, 1, 1), 12.0)],
+                       db.zeiten(date(2026, 3, 1), date(2026, 3, 31)), [], 2026, 3)
+        self.assertEqual(e["details"][0]["ort"], "Stade")
+        b = stundenzettel.blatt({"name": "Anna Schmidt"}, e, 2026, 3, 8)
+        p = tempfile.mkdtemp()
+        for ext in (".xlsx", ".xls"):
+            stundenzettel.schreibe(os.path.join(p, "z" + ext), [("Anna Schmidt", b), ("Anna Schmidt", b)])
+        from openpyxl import load_workbook
+        ws = load_workbook(os.path.join(p, "z.xlsx")).worksheets[1]
+        self.assertEqual(ws["C2"].value, "Schmidt")
+        self.assertEqual(ws["C5"].value, "Stade")
+        self.assertEqual(ws["L5"].value, 8.0)
+        self.assertEqual(ws["M5"].value, "22:00–06:00")
+        self.assertEqual(ws["K5"].value, 14.0)
+        self.assertEqual(ws["K27"].value, 42.0)
+        import xlrd
+        self.assertEqual(xlrd.open_workbook(os.path.join(p, "z.xls")).sheet_by_index(0).cell_value(4, 2), "Stade")
