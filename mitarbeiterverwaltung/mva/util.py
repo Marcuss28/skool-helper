@@ -72,6 +72,11 @@ def fmt_zahl(x, stellen=2):
     return f"{x:.{stellen}f}".replace(".", ",")
 
 
+def fmt_vz(x):
+    """Zahl mit Vorzeichen (+1,50 / -2,00)."""
+    return f"{x:+.2f}".replace(".", ",")
+
+
 def fmt_eur(x):
     s = f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return s + " €"

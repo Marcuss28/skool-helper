@@ -219,6 +219,12 @@ def abrechnung(rechner, ma, historie, zeiten, abwesenheiten, jahr, monat):
         if bezahlt:
             erg[key + "_eur"] = sum(tagesstd * lohn_am(historie, d) for d in tage)
     erg["unbezahlt_tage"] = len(gezaehlt["Unbezahlt"])
+    # Soll-Stunden: Arbeitstage des Monats (ohne Feiertage) abzüglich Urlaub/Krank/unbezahlt
+    erster, letzter = date(jahr, monat, 1), date(jahr + (monat == 12), monat % 12 + 1, 1) - timedelta(days=1)
+    sollTage = set(rechner.abwesenheitstage(erster, letzter, jahr, monat))
+    frei = gezaehlt["Urlaub"] | gezaehlt["Krank"] | gezaehlt["Unbezahlt"]
+    erg["soll_std"] = len(sollTage - frei) * tagesstd
+    erg["ueber_std"] = erg["std"] - erg["soll_std"]
     erg["brutto"] = (erg["grund"] + erg["z_nacht"] + erg["z_tag"]
                      + erg["urlaub_eur"] + erg["krank_eur"])
     erg["gesamt"] = erg["brutto"] + erg["verpflegung"]  # Verpflegung: steuerfreie Pauschale

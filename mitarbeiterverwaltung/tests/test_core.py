@@ -113,6 +113,9 @@ class Persistenz(unittest.TestCase):
         self.assertAlmostEqual(jun["grund"], 8 * 14)
         self.assertEqual(jun["urlaub_tage"], 4)  # 9.6. Pfingstmontag frei
         self.assertAlmostEqual(jun["urlaub_eur"], 4 * 8 * 14)
+        # Juni 2025 NW: 21 Werktage - Pfingstmontag - Fronleichnam = 19, 4 Urlaub -> 15 * 8 Soll
+        self.assertAlmostEqual(jun["soll_std"], 15 * 8)
+        self.assertAlmostEqual(jun["ueber_std"], 8 - 15 * 8)
         self.assertAlmostEqual(mai["verpflegung"], 0)  # 8 h Dienst, nicht mehr als 8
         self.db.add_zeit(self.a, date(2025, 5, 6), time(21), time(6), 60)
         mai = abrechnung(r, ma, hist, self.db.zeiten(date(2025, 5, 1), date(2025, 5, 31)), [], 2025, 5)

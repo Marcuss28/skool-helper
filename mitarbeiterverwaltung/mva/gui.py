@@ -10,7 +10,7 @@ from . import __version__, dateien
 from .berechnung import Rechner, abrechnung, lohn_am
 from .db import DB, TYPEN
 from .feiertage import BUNDESLAENDER, feiertage, ist_hoher_feiertag
-from .util import (MONATE, WOCHENTAGE, fmt_datum, fmt_eur, fmt_tage, fmt_zahl,
+from .util import (MONATE, WOCHENTAGE, fmt_datum, fmt_eur, fmt_tage, fmt_vz, fmt_zahl,
                    fmt_zeit, monat_grenzen, parse_datum, parse_zahl, parse_zeit)
 
 DATEITYPEN = [("Excel 97-2003 (*.xls)", "*.xls"), ("CSV (*.csv)", "*.csv"),
@@ -722,12 +722,12 @@ class FeiertageTab(Tab):
 
 
 class AbrechnungTab(Tab):
-    SPALTEN = [("ma", "Mitarbeiter", 110, "w"), ("std", "Std.", 60, "e"), ("nacht", "Nacht-Std.", 75, "e"),
-               ("so", "So-Std.", 65, "e"), ("fe", "Fe-Std.", 65, "e"),
-               ("grund", "Grundlohn", 85, "e"), ("znacht", "Nachtzuschl.", 85, "e"),
-               ("ztag", "So-/Fe-Zuschl.", 95, "e"), ("urlaub", "Urlaub", 110, "e"),
-               ("krank", "Krank", 110, "e"), ("brutto", "Brutto", 85, "e"),
-               ("verpf", "Verpflegung", 85, "e"), ("gesamt", "Gesamt", 90, "e")]
+    SPALTEN = [("ma", "Mitarbeiter", 105, "w"), ("std", "Std.", 55, "e"), ("ueber", "Über-Std.", 75, "e"),
+               ("nacht", "Nacht-Std.", 80, "e"), ("so", "So-Std.", 60, "e"), ("fe", "Fe-Std.", 60, "e"),
+               ("grund", "Grundlohn", 80, "e"), ("znacht", "Nachtzuschl.", 90, "e"),
+               ("ztag", "So-/Fe-Zuschl.", 100, "e"), ("urlaub", "Urlaub", 100, "e"),
+               ("krank", "Krank", 100, "e"), ("brutto", "Brutto", 80, "e"),
+               ("verpf", "Verpfleg.", 75, "e"), ("gesamt", "Gesamt", 85, "e")]
 
     def aufbauen(self):
         kopf = ttk.Frame(self)
@@ -742,7 +742,7 @@ class AbrechnungTab(Tab):
         ttk.Label(self, foreground="#555", wraplength=950, justify="left",
                   text="Urlaub/Krank werden mit Soll-Std./Tag × Stundenlohn vergütet (abschaltbar in den "
                        "Einstellungen). Zuschläge: Nacht + höchster Sonn-/Feiertagssatz je Minute. "
-                       "Verpflegung = Pauschale je Schicht (Einstellungen), separat ausgewiesen. Beträge ohne Steuer/Sozialabgaben – Orientierungswerte, keine Lohnabrechnung "
+                       "Über-Std. = Ist-Stunden minus Soll (Arbeitstage ohne Feiertage, Urlaub, Krankheit × Soll-Std./Tag). Verpflegung = Pauschale je Schicht (Einstellungen), separat ausgewiesen. Beträge ohne Steuer/Sozialabgaben – Orientierungswerte, keine Lohnabrechnung "
                        "im rechtlichen Sinn.").pack(anchor="w", pady=(8, 0))
         self.erg = {}
 
@@ -769,7 +769,8 @@ class AbrechnungTab(Tab):
 
     @staticmethod
     def werte(name, e):
-        return (name, fmt_zahl(e["std"]), fmt_zahl(e["nacht_std"]), fmt_zahl(e["sonntag_std"]),
+        return (name, fmt_zahl(e["std"]), fmt_vz(e["ueber_std"]) if "soll_std" in e else "",
+                fmt_zahl(e["nacht_std"]), fmt_zahl(e["sonntag_std"]),
                 fmt_zahl(e["feiertag_std"]), fmt_eur(e["grund"]), fmt_eur(e["z_nacht"]), fmt_eur(e["z_tag"]),
                 f"{e['urlaub_tage']} T. / {fmt_eur(e['urlaub_eur'])}" if e["urlaub_tage"] else "–",
                 f"{e['krank_tage']} T. / {fmt_eur(e['krank_eur'])}" if e["krank_tage"] else "–",
@@ -812,12 +813,12 @@ class AbrechnungTab(Tab):
         pfad = frage_speichern(self, "Abrechnung exportieren")
         if not pfad:
             return
-        kopf = ["Mitarbeiter", "Std. gesamt", "Nacht-Std.", "Sonntags-Std.", "Feiertags-Std.", "Grundlohn (€)",
+        kopf = ["Mitarbeiter", "Std. gesamt", "Soll-Std.", "Überstunden (+/-)", "Nacht-Std.", "Sonntags-Std.", "Feiertags-Std.", "Grundlohn (€)",
                 "Nachtzuschlag (€)", "Sonn-/Feiertagszuschlag (€)", "Urlaubstage", "Urlaub (€)",
                 "Krankheitstage", "Krank (€)", "Brutto (€)", "Verpflegung (€)", "Gesamt (€)"]
 
         def zeile(n, e):
-            return [n, *(round(e[k], 2) for k in ("std", "nacht_std", "sonntag_std", "feiertag_std", "grund",
+            return [n, *(round(e.get(k, 0), 2) for k in ("std", "soll_std", "ueber_std", "nacht_std", "sonntag_std", "feiertag_std", "grund",
                                                   "z_nacht", "z_tag")),
                     e["urlaub_tage"], round(e["urlaub_eur"], 2), e["krank_tage"], round(e["krank_eur"], 2),
                     round(e["brutto"], 2), round(e["verpflegung"], 2), round(e["gesamt"], 2)]
