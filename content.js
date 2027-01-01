@@ -1,5 +1,5 @@
 /**
- * Skool Helper – Content Script (v0.7.8)
+ * Skool Helper – Content Script (v0.7.9)
  *
  * v0.7.8: Mitgliedschaften werden endlich zuverlaessig erkannt. Bisher kam
  *         `isMember` nur aus dem Nav-Scan — und Skool haelt die eigene

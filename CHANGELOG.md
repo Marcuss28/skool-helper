@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.9 (2027-01-01)
+- Sicherheit: **safeUrl** — als Link-Ziel (`href`) sind nur noch https-URLs auf skool.com bzw. github.com erlaubt. Verhindert `javascript:`-URLs und fremde Hosts, z. B. aus importierten Backups (Cross-Feed-, Bookmark- und Update-Links).
+- Sicherheit: **Backup-Import wird vor dem Ueberschreiben vollstaendig validiert** (Typen, Arrays, Laengen, bekannte Keys); erst nach erfolgreicher Pruefung wird der alte Stand geloescht. Unsichere URLs und unbekannte Keys werden verworfen statt uebernommen.
+- Robustheit: **save() in den Optionen** mit Fehlerbehandlung und sichtbarer Fehlermeldung statt stillem Scheitern bei Sync-Quota; Listen mit Dedupe und Limits (Keywords/Ausschluesse max. 200, Templates max. 100).
+- Permissions: Ungenutzte `activeTab`-Permission aus dem Manifest entfernt.
+- CI: Neuer Workflow prueft bei Push/PR die Syntax aller JS-Dateien (`node --check`) und validiert `manifest.json`.
+- Release: ZIP wird per Allowlist gebaut (nur Extension-Dateien, inkl. `LICENSE`) statt per Denylist; der Workflow bricht ab, wenn der Git-Tag nicht zur Manifest-Version passt.
+
 ## v0.7.8 (2026-08-30)
 - Fix: **Mitgliedschaften werden zuverlaessig erkannt.** `isMember` kam bisher ausschliesslich aus dem Nav-Scan. Skool haelt die eigene Community-Liste aber in einem Dropdown, das im geschlossenen Zustand gar nicht im DOM steht — `memberSlugs` blieb dadurch in der Praxis leer, kein Eintrag bekam je ein "Mitglied"-Abzeichen, und der Filter "Nur eigene Mitgliedschaften" blendete kommentarlos **alles** aus.
 - Neu entscheidet beim Besuch der Community-Root die Gegenprobe aus v0.7.1: **kein Beitreten-Knopf = Mitglied**. Das ist dasselbe Signal, das schon Fehlmarkierungen verhindert, jetzt auch in positiver Richtung. Bewusst nur auf der Root-Seite — auf Post-Detail- und Unterseiten fehlt der Knopf auch Nichtmitgliedern.
