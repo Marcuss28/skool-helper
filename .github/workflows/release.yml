@@ -5,16 +5,31 @@ on:
     tags:
       - 'v*'
 permissions:
-     contents: write
+  contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build ZIP
+      - name: Check tag matches manifest version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION="$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')"
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "Tag v$TAG does not match manifest.json version $VERSION"
+            exit 1
+          fi
+      - name: Build ZIP (allowlist)
         run: |
           mkdir -p dist
-          zip -r dist/skool-helper.zip . -x "*.git*" "*.github*" "dist/*" "*.md" "LICENSE"
+          zip -r dist/skool-helper.zip \
+            manifest.json \
+            background.js content.js content.css \
+            defaults.js \
+            options.html options.js options.css \
+            popup.html popup.js \
+            icons \
+            LICENSE
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
