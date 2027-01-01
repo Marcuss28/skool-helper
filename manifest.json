@@ -6,7 +6,6 @@
   "permissions": [
     "storage",
     "notifications",
-    "activeTab",
     "alarms"
   ],
   "host_permissions": [

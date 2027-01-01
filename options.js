@@ -158,25 +158,56 @@ function escapeHtml(s) {
   return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+// Nur https-Links auf skool.com/github.com als href zulassen.
+function safeUrl(url) {
+  try {
+    const u = new URL(String(url || ""));
+    const host = u.hostname.toLowerCase();
+    if (u.protocol === "https:" && (host === "skool.com" || host.endsWith(".skool.com") || host === "github.com")) {
+      return u.href;
+    }
+  } catch (e) {}
+  return "#";
+}
+
+function dedupeLimit(list, maxItems, maxLen) {
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const v = String(item).slice(0, maxLen);
+    const key = v.toLowerCase();
+    if (!v || seen.has(key)) continue;
+    seen.add(key);
+    out.push(v);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
 function parseList(val) {
   return val.split("\n").map(s => s.trim()).filter(Boolean);
 }
 
 async function save() {
   const payload = {
-    keywords: parseList($("keywords").value).map(s => s.toLowerCase()),
-    commentTemplates: parseList($("templates").value),
+    keywords: dedupeLimit(parseList($("keywords").value).map(s => s.toLowerCase()), 200, 100),
+    commentTemplates: dedupeLimit(parseList($("templates").value), 100, 500),
     sidebarVisible: $("sidebarVisible").checked,
     notifyOnMatch: $("notifyOnMatch").checked,
     languageFilter: $("languageFilter").value || "all",
     membersOnly: $("membersOnly") ? $("membersOnly").checked === true : false,
-    excludedKeywords: parseList(($("excludedKeywords") || {value: ""}).value).map(s => s.toLowerCase()),
-    excludedAuthors: parseList(($("excludedAuthors") || {value: ""}).value).map(s => s.toLowerCase()),
+    excludedKeywords: dedupeLimit(parseList(($("excludedKeywords") || {value: ""}).value).map(s => s.toLowerCase()), 200, 100),
+    excludedAuthors: dedupeLimit(parseList(($("excludedAuthors") || {value: ""}).value).map(s => s.toLowerCase()), 200, 100),
     showTimer: $("showTimer") ? $("showTimer").checked === true : false,
     showEngagement: $("showEngagement") ? $("showEngagement").checked === true : false,
     checkForUpdates: $("checkForUpdates") ? $("checkForUpdates").checked === true : true
   };
-  await chrome.storage.sync.set(payload);
+  try {
+    await chrome.storage.sync.set(payload);
+  } catch (e) {
+    showStatus("Speichern fehlgeschlagen: " + (e && e.message || e));
+    return;
+  }
 
   const toAdd = parseList($("communities-add").value)
     .map(s => s.toLowerCase().replace(/^\/+|\/+$/g, ""))
@@ -188,7 +219,12 @@ async function save() {
         communities[slug] = { name: slug, lastVisit: 0, manuallyAdded: true };
       }
     }
-    await chrome.storage.local.set({ communities });
+    try {
+      await chrome.storage.local.set({ communities });
+    } catch (e) {
+      showStatus("Communities speichern fehlgeschlagen: " + (e && e.message || e));
+      return;
+    }
     $("communities-add").value = "";
     renderCommunities(communities);
   }
@@ -338,6 +374,65 @@ async function exportBackup() {
   showStatus("Backup exportiert");
 }
 
+
+// Backup vor dem Ueberschreiben vollstaendig validieren und bereinigen.
+// Wirft bei ungueltigen Daten; der Aufrufer loescht dann nichts.
+function validateBackup(data) {
+  const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  if (!isObj(data) || data.schema !== "skool-helper-backup-v1" || !isObj(data.sync) || !isObj(data.local)) {
+    throw new Error("Backup-Format passt nicht");
+  }
+  const strList = (v, maxItems, maxLen, name) => {
+    if (v === undefined) return undefined;
+    if (!Array.isArray(v) || v.length > maxItems || v.some(x => typeof x !== "string" || x.length > maxLen)) {
+      throw new Error("Ungueltige Liste: " + name);
+    }
+    return v.slice();
+  };
+  const bool = (v, name) => {
+    if (v === undefined) return undefined;
+    if (typeof v !== "boolean") throw new Error("Ungueltiger Wert: " + name);
+    return v;
+  };
+  const sync = {};
+  const lists = { keywords: [200, 100], commentTemplates: [100, 500], excludedKeywords: [200, 100], excludedAuthors: [200, 100] };
+  for (const [key, [maxItems, maxLen]] of Object.entries(lists)) {
+    const v = strList(data.sync[key], maxItems, maxLen, key);
+    if (v !== undefined) sync[key] = v;
+  }
+  for (const key of ["sidebarVisible", "notifyOnMatch", "membersOnly", "showTimer", "showEngagement", "checkForUpdates"]) {
+    const v = bool(data.sync[key], key);
+    if (v !== undefined) sync[key] = v;
+  }
+  if (data.sync.languageFilter !== undefined) {
+    if (!["all", "de", "en", "de_unknown"].includes(data.sync.languageFilter)) {
+      throw new Error("Ungueltiger Wert: languageFilter");
+    }
+    sync.languageFilter = data.sync.languageFilter;
+  }
+  // Unbekannte Sync-Keys werden bewusst nicht uebernommen.
+  const objMap = (v, maxEntries, name) => {
+    if (v === undefined) return {};
+    if (!isObj(v) || Object.keys(v).length > maxEntries ||
+        Object.values(v).some(x => !isObj(x))) {
+      throw new Error("Ungueltige Daten: " + name);
+    }
+    return v;
+  };
+  const local = {
+    communities: objMap(data.local.communities, 1000, "communities"),
+    bookmarks: objMap(data.local.bookmarks, 2000, "bookmarks"),
+    postHistory: objMap(data.local.postHistory, 2000, "postHistory")
+  };
+  // URLs in Bookmarks/Historie auf sichere https-Links begrenzen.
+  for (const map of [local.bookmarks, local.postHistory]) {
+    for (const entry of Object.values(map)) {
+      if (entry.url !== undefined) entry.url = safeUrl(entry.url) === "#" ? "" : safeUrl(entry.url);
+    }
+  }
+  return { sync, local };
+}
+
 async function importBackupFromFile(file) {
   if (!file) return;
   let data;
@@ -348,8 +443,11 @@ async function importBackupFromFile(file) {
     showStatus("Ungueltige JSON-Datei");
     return;
   }
-  if (!data || data.schema !== "skool-helper-backup-v1" || !data.sync || !data.local) {
-    showStatus("Backup-Format passt nicht");
+  let clean;
+  try {
+    clean = validateBackup(data);
+  } catch (e) {
+    showStatus("Backup ungueltig, nichts geaendert: " + (e && e.message || e));
     return;
   }
   if (!confirm("Bestehende Settings, Communities, Bookmarks und Historie wirklich überschreiben?")) {
@@ -357,12 +455,8 @@ async function importBackupFromFile(file) {
   }
   try {
     await chrome.storage.sync.clear();
-    await chrome.storage.sync.set(data.sync);
-    await chrome.storage.local.set({
-      communities: data.local.communities || {},
-      bookmarks: data.local.bookmarks || {},
-      postHistory: data.local.postHistory || {}
-    });
+    await chrome.storage.sync.set(clean.sync);
+    await chrome.storage.local.set(clean.local);
     await load();
     showStatus("Backup eingelesen");
   } catch (e) {
@@ -378,7 +472,7 @@ async function applyUpdateBadge() {
     const { updateInfo } = await chrome.storage.local.get({ updateInfo: null });
     const hasUpdate = updateInfo && updateInfo.updateAvailable === true && updateInfo.latestVersion;
     if (hasUpdate) {
-      badge.innerHTML = `<a href="${updateInfo.url || `https://github.com/Marcuss28/skool-helper/releases/latest`}" target="_blank" rel="noopener" class="version-update" title="Update verfügbar: v${updateInfo.latestVersion}">v${v} → v${updateInfo.latestVersion}</a>`;
+      badge.innerHTML = `<a href="${escapeHtml(safeUrl(updateInfo.url) === "#" ? "https://github.com/Marcuss28/skool-helper/releases/latest" : safeUrl(updateInfo.url))}" target="_blank" rel="noopener" class="version-update" title="Update verfügbar: v${escapeHtml(updateInfo.latestVersion)}">v${escapeHtml(v)} → v${escapeHtml(updateInfo.latestVersion)}</a>`;
     } else {
       badge.textContent = "v" + v;
     }
