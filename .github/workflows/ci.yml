@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check JavaScript
+        run: |
+          for f in background.js content.js defaults.js options.js popup.js; do
+            node --check "$f"
+          done
+      - name: Validate manifest.json
+        run: python3 -m json.tool manifest.json > /dev/null

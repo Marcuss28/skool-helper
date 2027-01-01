@@ -1397,7 +1397,7 @@
         <div class="sh-cross-title">${escapeHtml((p.title || "").slice(0, 80))}</div>
         <div class="sh-cross-meta">${escapeHtml(p.community || "")} · ${escapeHtml(p.author || "")} · ${escapeHtml(formatRelativeTime(p.lastSeen))}</div>
         <div class="sh-cross-kw">${(p.matchedKeywords || []).map(k => `<span class="sh-kw">${escapeHtml(k)}</span>`).join("")}</div>
-        ${p.url ? `<a class="sh-btn" href="${escapeHtml(p.url)}" target="_blank" rel="noopener">Öffnen</a>` : ""}
+        ${safeUrl(p.url) !== "#" ? `<a class="sh-btn" href="${escapeHtml(safeUrl(p.url))}" target="_blank" rel="noopener">Öffnen</a>` : ""}
       </div>
     `).join("");
   }
@@ -1448,7 +1448,7 @@
         <div class="sh-bm-title">${escapeHtml((b.title || "").slice(0, 80))}</div>
         <div class="sh-bm-meta">${escapeHtml(b.community || "")} ${escapeHtml(b.author || "")}</div>
         <div class="sh-bm-actions">
-          <a class="sh-btn" href="${escapeHtml(b.url || "#")}" target="_blank" rel="noopener">Öffnen</a>
+          <a class="sh-btn" href="${escapeHtml(safeUrl(b.url))}" target="_blank" rel="noopener">Öffnen</a>
           <button class="sh-btn sh-bm-del" data-id="${escapeHtml(b.id)}">Löschen</button>
         </div>
       </div>
@@ -1502,12 +1502,25 @@
         : "Aktuelle Version";
       const versionLabel = hasUpdate ? `${__versionStr} →` : __versionStr;
       const versionMarkup = hasUpdate
-        ? `<a class="${versionClass}" href="${escapeHtml(update.url || "")}" target="_blank" rel="noopener" title="${escapeHtml(tooltip)}">${escapeHtml(versionLabel)}</a>`
+        ? `<a class="${versionClass}" href="${escapeHtml(safeUrl(update.url))}" target="_blank" rel="noopener" title="${escapeHtml(tooltip)}">${escapeHtml(versionLabel)}</a>`
         : `<span class="${versionClass}" title="${escapeHtml(tooltip)}">${escapeHtml(versionLabel)}</span>`;
       foot.innerHTML = `<span class="sh-footer-main">${escapeHtml(main)}</span> ${versionMarkup}`;
     } else {
       foot.textContent = main;
     }
+  }
+
+  // Nur https-Links auf skool.com/github.com als href zulassen (z. B. aus
+  // importierten Backups koennten sonst javascript:-URLs in die Sidebar gelangen).
+  function safeUrl(url) {
+    try {
+      const u = new URL(String(url || ""));
+      const host = u.hostname.toLowerCase();
+      if (u.protocol === "https:" && (host === "skool.com" || host.endsWith(".skool.com") || host === "github.com")) {
+        return u.href;
+      }
+    } catch (e) {}
+    return "#";
   }
 
   function escapeHtml(s) {
